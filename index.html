@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Simulasi Evakuasi Bergelombang</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <noscript>
+      <p class="error">
+        Simulasi ini membutuhkan JavaScript. Aktifkan JavaScript di browser,
+        lalu muat ulang halaman.
+      </p>
+    </noscript>
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-text">
+          <h1>Simulasi evakuasi bergelombang</h1>
+          <p>
+            Jaringan jalan OpenStreetMap Sleman. 26 dusun, 78 TES/TEA,
+            berjalan offline dari satu halaman.
+          </p>
+        </div>
+      </div>
+      <p class="data-note">Semi-riil Sleman, sumber OSM dan BPS</p>
+    </header>
+
+    <div id="error" class="error" role="alert" hidden></div>
+
+    <main class="workspace">
+      <div class="main-col">
+        <section class="map-panel" aria-labelledby="map-title">
+          <div class="panel-head">
+            <h2 id="map-title">Peta skenario</h2>
+            <label class="check">
+              <input type="checkbox" id="showRoutes" checked />
+              Tampilkan rute
+            </label>
+          </div>
+
+          <div class="map-wrap" id="mapWrap">
+            <canvas
+              id="map"
+              role="img"
+              aria-label="Peta jaringan jalan sintetis dengan dusun, TES/TEA, dan zona bahaya"
+            ></canvas>
+            <p
+              class="map-status"
+              id="mapStatus"
+              data-tone="idle"
+              role="status"
+              aria-live="polite"
+            >
+              Siap dijalankan
+            </p>
+            <p class="map-clock" id="mapClock">Menit 0</p>
+            <div class="tooltip" id="tooltip" hidden></div>
+          </div>
+
+          <div class="map-foot">
+            <span class="legend-wave">
+              <span id="waveChip" class="wave-chip" aria-hidden="true"></span>
+              <span id="waveLegendText">Gelombang</span>
+            </span>
+            <span><i class="legend-mark"></i>Dusun</span>
+            <span><i class="legend-mark shelter"></i>TES/TEA</span>
+            <span><i class="legend-mark zone"></i>Zona bahaya</span>
+            <span><i class="legend-mark route"></i>Rute</span>
+            <span>Arahkan atau sentuh titik untuk detail</span>
+          </div>
+
+          <div class="timeline">
+            <button type="button" id="playBtn" class="btn primary">
+              Jalankan simulasi
+            </button>
+            <div class="timeline-track">
+              <input
+                type="range"
+                id="seek"
+                min="0"
+                max="100"
+                step="0.5"
+                value="0"
+                aria-label="Posisi waktu simulasi"
+                disabled
+              />
+              <div class="timeline-labels">
+                <span>0 menit</span>
+                <span id="timeNow">Menit 0</span>
+                <span id="timeEnd">0 menit</span>
+              </div>
+            </div>
+            <button type="button" id="resetBtn" class="btn">
+              Kembali ke awal
+            </button>
+          </div>
+        </section>
+
+        <div class="bottom">
+          <section class="panel" aria-labelledby="chart-title">
+            <div class="panel-head">
+              <h2 id="chart-title">Jiwa keluar zona</h2>
+              <span class="panel-meta">kumulatif</span>
+            </div>
+            <div class="chart-wrap">
+              <canvas
+                id="chart"
+                role="img"
+                aria-label="Grafik jumlah jiwa yang sudah keluar zona bahaya terhadap waktu"
+              ></canvas>
+            </div>
+            <p class="chart-note" id="chartNote">
+              Grafik diperbarui saat simulasi berjalan.
+            </p>
+          </section>
+
+          <section class="panel" aria-labelledby="table-title">
+            <div class="panel-head">
+              <h2 id="table-title">Jadwal gelombang</h2>
+              <span class="panel-meta" id="tableMeta">0 baris</span>
+            </div>
+            <div class="table-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Gelombang</th>
+                    <th scope="col">Berangkat</th>
+                    <th scope="col">Dusun</th>
+                    <th scope="col">Jiwa</th>
+                    <th scope="col">Kendaraan</th>
+                    <th scope="col">TES/TEA</th>
+                  </tr>
+                </thead>
+                <tbody id="waveBody"></tbody>
+                <tfoot id="waveFoot"></tfoot>
+              </table>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <aside class="rail" aria-label="Kontrol dan ringkasan">
+        <section class="panel" aria-labelledby="plan-title">
+          <div class="panel-head">
+            <h2 id="plan-title">Rencana evakuasi</h2>
+            <button type="button" id="newBtn" class="btn small">
+              Acak rencana
+            </button>
+          </div>
+
+          <fieldset class="field fieldset-reset">
+            <legend class="legend-label">Mode keberangkatan</legend>
+            <div class="segmented" role="group" aria-label="Mode keberangkatan">
+              <button
+                type="button"
+                class="seg"
+                data-mode="wave"
+                aria-pressed="true"
+              >
+                Bergelombang
+              </button>
+              <button
+                type="button"
+                class="seg"
+                data-mode="all"
+                aria-pressed="false"
+              >
+                Serentak
+              </button>
+            </div>
+          </fieldset>
+
+          <div class="field">
+            <div class="field-head">
+              <label for="q">Kapasitas gelombang (Q)</label>
+              <output id="qOut" for="q">2.000 kendaraan</output>
+            </div>
+            <input
+              type="range" id="q"
+              min="200"
+              max="3000"
+              step="100"
+              value="2000"
+            />
+          </div>
+
+          <div class="field">
+            <div class="field-head">
+              <label for="tau">Jeda antar gelombang (τ)</label>
+              <output id="tauOut" for="tau">10 menit</output>
+            </div>
+            <input type="range" id="tau" min="0" max="30" step="1" value="10" />
+          </div>
+
+          <div class="field">
+            <label for="order">Urutan keberangkatan</label>
+            <select id="order">
+              <option value="nearest">Terdekat puncak dulu</option>
+              <option value="farthest">Terjauh dulu</option>
+              <option value="random">Acak</option>
+            </select>
+          </div>
+
+          <p class="field-note" id="modeNote">
+            Gelombang ditutup bila kendaraan berikutnya melewati Q. Gelombang
+            ke-w berangkat pada menit (w - 1) kali τ.
+          </p>
+        </section>
+
+        <section class="panel" aria-labelledby="anim-title">
+          <div class="panel-head">
+            <h2 id="anim-title">Animasi</h2>
+          </div>
+          <div class="field">
+            <div class="field-head">
+              <label for="speed">Kecepatan</label>
+              <output id="speedOut" for="speed">10 menit per detik</output>
+            </div>
+            <input
+              type="range"
+              id="speed"
+              min="2"
+              max="60"
+              step="1"
+              value="10"
+            />
+          </div>
+        </section>
+
+        <section class="panel" aria-labelledby="stats-title">
+          <div class="panel-head">
+            <h2 id="stats-title">Ringkasan</h2>
+            <span class="panel-meta" id="waveCount">0 gelombang</span>
+          </div>
+          <div class="stat-grid">
+            <div class="stat">
+              <span class="stat-label">Keluar zona</span>
+              <strong id="statOut">0</strong>
+              <span class="stat-sub" id="statOutSub">dari 0 jiwa</span>
+            </div>
+            <div class="stat">
+              <span class="stat-label">Masih di zona</span>
+              <strong id="statIn">0</strong>
+              <span class="stat-sub">jiwa</span>
+            </div>
+            <div class="stat">
+              <span class="stat-label">Tiba di TES/TEA</span>
+              <strong id="statArrive">0</strong>
+              <span class="stat-sub">jiwa</span>
+            </div>
+            <div class="stat">
+              <span class="stat-label">Waktu simulasi</span>
+              <strong id="statTime">0</strong>
+              <span class="stat-sub" id="statTimeSub">dari 0 menit</span>
+            </div>
+          </div>
+          <div class="mini-stats">
+            <span>Puncak v/c <b id="statRho">0,00</b></span>
+            <span>Ruas jenuh <b id="statSat">0</b></span>
+            <span>Total jiwa <b id="statPop">0</b></span>
+          </div>
+        </section>
+
+        <section class="panel" aria-labelledby="shelter-title">
+          <div class="panel-head">
+            <h2 id="shelter-title">Pemakaian TES/TEA</h2>
+            <span class="panel-meta" id="shelterMeta">0 terpakai</span>
+          </div>
+          <ul class="shelter-list" id="shelterList"></ul>
+        </section>
+      </aside>
+    </main>
+
+    <script src="instance-data.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>
